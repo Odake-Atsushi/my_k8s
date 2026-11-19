@@ -15,10 +15,10 @@ resources:
 
 images:
   - name: ollama/ollama
-    newTag: "0.40.11"
+    newTag: "0.40.16"
   - name: ghcr.io/open-webui/open-webui
-    newTag: "v0.12.4"
+    newTag: "v0.13.4"
   - name: searxng/searxng
-    newTag: "2026.10.27-ef7bae9dd"
+    newTag: "2026.11.19-368baa340"
   - name: isokoliuk/mcp-searxng
-    newTag: "2.9"
+    newTag: "2.11"

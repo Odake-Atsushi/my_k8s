@@ -16,7 +16,7 @@ resources:
   - backup.yaml
 images:
   - name: nextcloud
-    newTag: "35.0.2-fpm"
+    newTag: "35.0.3-fpm"
   - name: mariadb
     newTag: "12.3"
   - name: nginx
@@ -24,6 +24,6 @@ images:
   - name: redis
     newTag: "8.10"
   - name: collabora/code
-    newTag: "26.04.5.2.1"
+    newTag: "26.04.6.1.1"
   - name: debian
     newTag: "13.7"
