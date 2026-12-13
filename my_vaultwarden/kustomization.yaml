@@ -12,4 +12,4 @@ images:
   - name: vaultwarden/server
     newTag: "1.37.5"
   - name: debian
-    newTag: "13.7"
+    newTag: "13.8"
