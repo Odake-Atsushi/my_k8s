@@ -15,11 +15,11 @@ resources:
 
 images:
   - name: ollama/ollama
-    newTag: "0.40.25"
+    newTag: "0.40.26"
   - name: ghcr.io/open-webui/open-webui
     newTag: "v0.14.3"
   - name: searxng/searxng
-    newTag: "2026.12.23-83df62b08"
+    newTag: "2026.12.26-351ea65e1"
   - name: isokoliuk/mcp-searxng
     newTag: "2.15"
   - name: "rocm/k8s-device-plugin"
