@@ -1,0 +1,16 @@
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: oahs-tls-cert
+  namespace: ingress
+spec:
+  secretName: oahs-tls-cert
+  issuerRef:
+    name: test-my-cluster-issuer
+    kind: ClusterIssuer
+  dnsNames:
+    - test.oahs.f5.si
+
+
+# microk8s kubectl edit deploy cert-manager -n cert-manager
+# でcert-manager コントローラーのコンテナ引数に --enable-gateway-api を追加した。
