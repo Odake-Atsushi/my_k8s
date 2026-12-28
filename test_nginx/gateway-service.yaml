@@ -12,15 +12,15 @@ spec:
       port: 8000
       # exposedPort: 80
       protocol: HTTP
-      hostname: "*.oahs.f5.si"
+      hostname: "test.oahs.f5.si"
       allowedRoutes:
         namespaces:
           from: All
     - name: https
-      port: 443
+      port: 8443
       # exposedPort: 443
       protocol: HTTPS
-      hostname: "*.oahs.f5.si"
+      hostname: "test.oahs.f5.si"
       allowedRoutes:
         namespaces:
           from: All
@@ -28,16 +28,18 @@ spec:
         mode: Terminate
         certificateRefs:
           - kind: Secret
-            name: test-my-cluster-issuer-secret # cert-managerはこのシークレットに作成した証明書を格納する
+            name: oahs-tls-cert #test-my-cluster-issuer-secret # cert-managerはこのシークレットに作成した証明書を格納する
 ---
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
   name: test-oahs-gateway-route
+  namespace: default
 spec:
   parentRefs:
     - name: test-oahs-gateway #traefik-gateway
       namespace: ingress
+      sectionName: https
   hostnames:
     - test.oahs.f5.si
   rules:
@@ -53,18 +55,24 @@ apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
   name: tls-redirect
+  namespace: default
 spec:
   parentRefs:
     - name: test-oahs-gateway
-      sectionName: https
+      namespace: ingress
+      sectionName: http
   hostnames:
     - test.oahs.f5.si
   rules:
-    - filters:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      filters:
         - type: RequestRedirect
           requestRedirect:
             scheme: https
-            port: 443
+            statusCode: 301
 ---
 # apiVersion: gateway.networking.k8s.io/v1
 # kind: Gateway

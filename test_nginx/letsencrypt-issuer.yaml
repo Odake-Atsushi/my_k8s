@@ -16,7 +16,7 @@ spec:
           gatewayHTTPRoute:
             parentRefs:
               - name: test-oahs-gateway
-                namespace: traefik
+                namespace: ingress
                 kind: Gateway
       # - http01:
       #     ingress:

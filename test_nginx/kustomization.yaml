@@ -4,4 +4,5 @@ resources:
   - letsencrypt-issuer.yaml
   - gateway-service.yaml
   - test.yaml
+  - certificate.yaml
   # - ingress-service.yaml
