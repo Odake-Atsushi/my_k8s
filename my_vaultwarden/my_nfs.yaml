@@ -12,5 +12,9 @@ spec:
   volumeMode: Filesystem
   persistentVolumeReclaimPolicy: Retain
   nfs:
-    server: atsushi.local
+    server: 192.168.128.10 #atsushi.local
     path: /mnt/storage/vaultwarden
+  mountOptions:
+    - soft
+    - timeo=100     # 10秒でタイムアウト（単位は0.1秒）
+    - retrans=5    # 5回再試行してダメならエラーを返す

@@ -8,16 +8,19 @@ metadata:
     #
     cert-manager.io/cluster-issuer: "my-cluster-issuer"
     #
-    nginx.ingress.kubernetes.io/proxy-body-size: "1G"
-    nginx.ingress.kubernetes.io/proxy-connect-timeout: "3600"
-    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
-    nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+    traefik.ingress.kubernetes.io/service.serverstransport: ai-traefik-config@kubernetescrd
+    # nginx.ingress.kubernetes.io/proxy-body-size: "1G"
+    # nginx.ingress.kubernetes.io/proxy-connect-timeout: "3600"
+    # traefik.ingress.kubernetes.io/service.timeout: "3600s"
+    # nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+    # nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
 spec:
-  ingressClassName: public
+  ingressClassName: traefik
   tls:
     - hosts:
         # ドメイン記載
         - ai.oahs.f5.si
+        - ollama.oahs.f5.si
         - search.oahs.f5.si
       secretName: my-cluster-issuer-secret # cert-managerはこのシークレットに作成した証明書を格納する
   rules:
@@ -31,6 +34,16 @@ spec:
                 name: open-webui-service
                 port:
                   number: 8080
+    - host: ollama.oahs.f5.si
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: ollama-service
+                port:
+                  number: 11434
     - host: search.oahs.f5.si
       http:
         paths:

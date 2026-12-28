@@ -1,15 +1,26 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
+  - https://raw.githubusercontent.com/ROCm/k8s-device-plugin/master/k8s-ds-amdgpu-dp.yaml
+  - secrets_data.yaml
+  - my_nfs.yaml
   - my_storage.yaml
   - ollama-deployment.yaml
-  - OpenWebUI-deployment.yaml
-  - ingress-service.yaml
   - searxng-deployment.yaml
+  - mcp-searxng-deployment.yaml
+  - OpenWebUI-deployment.yaml
+  # - Crawl4AI-deployment.yaml
+  - traefik_config.yaml
+  - ingress-service.yaml
+
 images:
   - name: ollama/ollama
-    newTag: "0.13.1"
+    newTag: "0.40.26"
   - name: ghcr.io/open-webui/open-webui
-    newTag: "v0.6.41"
+    newTag: "v0.14.3"
   - name: searxng/searxng
-    newTag: "2025.12.6-b5a1a092f"
+    newTag: "2026.12.26-351ea65e1"
+  - name: isokoliuk/mcp-searxng
+    newTag: "2.15"
+  - name: "rocm/k8s-device-plugin"
+    newTag: "1.31.0.12"

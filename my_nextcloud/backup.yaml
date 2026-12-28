@@ -14,38 +14,10 @@ spec:
   nfs:
     server: atsushi.local
     path: /mnt/backup/nextcloud
-# --- #NFS
-# apiVersion: v1
-# kind: PersistentVolume
-# metadata:
-#   name: mybackup-data-pv
-# spec:
-#   storageClassName: my-backup-data
-#   capacity:
-#     storage: 1Ti
-#   accessModes:
-#     - ReadWriteOnce
-#   volumeMode: Filesystem
-#   persistentVolumeReclaimPolicy: Retain
-#   nfs:
-#     server: atsushi.local
-#     path: /mnt/backup/nextcloud/data
-# --- #NFS
-# apiVersion: v1
-# kind: PersistentVolume
-# metadata:
-#   name: mybackup-db-pv
-# spec:
-#   storageClassName: my-backup-db
-#   capacity:
-#     storage: 1Ti
-#   accessModes:
-#     - ReadWriteOnce
-#   volumeMode: Filesystem
-#   persistentVolumeReclaimPolicy: Retain
-#   nfs:
-#     server: atsushi.local
-#     path: /mnt/backup/nextcloud/db
+  mountOptions:
+    - soft
+    - timeo=100     # 10秒でタイムアウト（単位は0.1秒）
+    - retrans=5    # 5回再試行してダメならエラーを返す
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim
@@ -61,36 +33,6 @@ spec:
   resources:
     requests:
       storage: 2Ti
-# ---
-# apiVersion: v1
-# kind: PersistentVolumeClaim
-# metadata:
-#   name: nextcloud-backup-data-pv-claim
-#   labels:
-#     app: my-nextcloud-backup-data
-# spec:
-#   storageClassName: my-backup-data
-#   accessModes:
-#     - ReadWriteOnce
-#   volumeMode: Filesystem
-#   resources:
-#     requests:
-#       storage: 1Ti
-# ---
-# apiVersion: v1
-# kind: PersistentVolumeClaim
-# metadata:
-#   name: nextcloud-backup-db-pv-claim
-#   labels:
-#     app: my-nextcloud-backup-db-data
-# spec:
-#   storageClassName: my-backup-db
-#   accessModes:
-#     - ReadWriteOnce
-#   volumeMode: Filesystem
-#   resources:
-#     requests:
-#       storage: 1Ti
 ---
 apiVersion: v1
 kind: ConfigMap
@@ -130,7 +72,7 @@ data:
     BASEDIR="/mnt/backupData" #バックアップ先の親ディレクトリ
     LATESTBKUP=$(ls -v ${BASEDIR} | grep "backup-" | tail -n 1) #直近のバックアップのディレクトリ名
     # バックアップ実行
-    rsync --archive --hard-links --acls --xattrs --stats --human-readable --link-dest="${BASEDIR}/${LATESTBKUP}" "${DATADIR}/" "${BASEDIR}/backup-$(date +%Y%m%d-%H%M%S)"
+    rsync --archive --one-file-system --acls --stats --human-readable --link-dest="${BASEDIR}/${LATESTBKUP}" "${DATADIR}/" "${BASEDIR}/backup-$(date +%Y%m%d-%H%M%S)"
 
     # 保存期間を過ぎたバックアップ削除
     while [ $(ls -v ${BASEDIR} | grep -c "backup-") -gt ${PERIOD_DAYS} ]; do
@@ -147,7 +89,7 @@ data:
     BASEDIR="/mnt/backupDb" #バックアップ先の親ディレクトリ
     LATESTBKUP=$(ls -v ${BASEDIR} | grep "backup-" | tail -n 1) #直近のバックアップのディレクトリ名
     # バックアップ実行
-    rsync --archive --hard-links --acls --xattrs --stats --human-readable --link-dest="${BASEDIR}/${LATESTBKUP}" "${DATADIR}/" "${BASEDIR}/backup-$(date +%Y%m%d-%H%M%S)"
+    rsync --archive --one-file-system --acls --xattrs --stats --human-readable --link-dest="${BASEDIR}/${LATESTBKUP}" "${DATADIR}/" "${BASEDIR}/backup-$(date +%Y%m%d-%H%M%S)"
 
     # 保存期間を過ぎたバックアップ削除
     while [ $(ls -v ${BASEDIR} | grep -c "backup-") -gt ${PERIOD_DAYS} ]; do
@@ -171,7 +113,7 @@ metadata:
   labels:
     app: my-nextcloud
 spec:
-  schedule: "0 0 * * *"
+  schedule: "0 2 * * *"
   timeZone: Asia/Tokyo
   concurrencyPolicy: Forbid
   jobTemplate:
@@ -205,7 +147,7 @@ spec:
                 - name: backup-data-persistent-storage
                   mountPath: /mnt/backupDb
                   subPath: db
-          restartPolicy: OnFailure
+          restartPolicy: Never
           volumes:
             - name: backup-script-file
               configMap:
@@ -214,19 +156,7 @@ spec:
             - name: nextcloud-data-persistent-storage
               persistentVolumeClaim:
                 claimName: nextcloud-data-pv-claim
-            # - name: data-persistent-storage
-            #   persistentVolumeClaim:
-            #     claimName: nextcloud-pv-claim
-            # - name: db-persistent-storage
-            #   persistentVolumeClaim:
-            #     claimName: mariadb-pv-claim
             #backup
             - name: backup-data-persistent-storage
               persistentVolumeClaim:
                 claimName: nextcloud-backup-data-pv-claim
-            # - name: backup-data-persistent-storage
-            #   persistentVolumeClaim:
-            #     claimName: nextcloud-backup-data-pv-claim
-            # - name: backup-db-persistent-storage
-            #   persistentVolumeClaim:
-            #     claimName: nextcloud-backup-db-pv-claim

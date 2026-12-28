@@ -6,6 +6,8 @@
 
 microk8s status --wait-ready
 
+sudo microk8s addons repo update core
+
 microk8s enable dns
 microk8s enable hostpath-storage
 microk8s enable ingress

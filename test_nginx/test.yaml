@@ -29,13 +29,13 @@ spec:
     spec:
       containers:
         - name: nginx
-          image: nginx:1.28
+          image: nginx:1.30
           ports:
             - containerPort: 80
           resources:
             limits:
-              cpu: "100m"
-              memory: 256Mi
+              cpu: "1m"
+              memory: 64Mi
             requests:
-              cpu: "50m"
-              memory: 128Mi
+              cpu: "1m"
+              memory: 64Mi

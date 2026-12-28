@@ -13,8 +13,10 @@ metadata:
     kubernetes.io/tls-acme: "true"
     #
     cert-manager.io/cluster-issuer: "my-cluster-issuer"
+    #
+    traefik.ingress.kubernetes.io/service.serverstransport: observability-traefik-config@kubernetescrd
 spec:
-  ingressClassName: public
+  ingressClassName: traefik
   tls:
     - hosts:
         # ドメイン記載
@@ -42,4 +44,4 @@ spec:
               service:
                 name: kube-prom-stack-grafana
                 port:
-                  number: 3000
+                  number: 80

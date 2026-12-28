@@ -1,0 +1,43 @@
+# NFS
+# ollama
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: ollama-data-pv
+spec:
+  storageClassName: ollama-data
+  capacity:
+    storage: 128Gi
+  accessModes:
+    - ReadWriteOnce
+  volumeMode: Filesystem
+  persistentVolumeReclaimPolicy: Retain
+  nfs:
+    server: 192.168.128.10 #atsushi.local
+    path: /home/atsushi/ollama_data #/mnt/storage/ollama
+  mountOptions:
+    - soft
+    - timeo=100     # 10秒でタイムアウト（単位は0.1秒）
+    - retrans=5    # 5回再試行してダメならエラーを返す
+---
+# NFS
+# OpenWebUI
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: open-webui-data-pv
+spec:
+  storageClassName: open-webui-data
+  capacity:
+    storage: 64Gi
+  accessModes:
+    - ReadWriteOnce
+  volumeMode: Filesystem
+  persistentVolumeReclaimPolicy: Retain
+  nfs:
+    server: 192.168.128.10 #atsushi.local
+    path: /mnt/storage/OpenWebUI
+  mountOptions:
+    - soft
+    - timeo=100     # 10秒でタイムアウト（単位は0.1秒）
+    - retrans=5    # 5回再試行してダメならエラーを返す

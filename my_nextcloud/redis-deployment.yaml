@@ -41,8 +41,8 @@ spec:
             - containerPort: 6379
           resources:
             limits:
-              cpu: "1"
-              memory: 4Gi
+              cpu: "125m"
+              memory: 512Mi
             requests:
-              cpu: "500m"
-              memory: 2Gi
+              cpu: "125m"
+              memory: 512Mi

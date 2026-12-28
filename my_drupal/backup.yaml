@@ -14,6 +14,10 @@ spec:
   nfs:
     server: atsushi.local
     path: /mnt/backup/drupal
+  mountOptions:
+    - soft
+    - timeo=100     # 10秒でタイムアウト（単位は0.1秒）
+    - retrans=5    # 5回再試行してダメならエラーを返す
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim
@@ -54,7 +58,7 @@ data:
     BASEDIR="/mnt/backupData" #バックアップ先の親ディレクトリ
     LATESTBKUP=$(ls -v ${BASEDIR} | grep "backup-" | tail -n 1) #直近のバックアップのディレクトリ名
     # バックアップ実行
-    rsync --archive --hard-links --acls --xattrs --stats --human-readable --link-dest="${BASEDIR}/${LATESTBKUP}" "${DATADIR}/" "${BASEDIR}/backup-$(date +%Y%m%d-%H%M%S)"
+    rsync --archive --one-file-system --acls --xattrs --stats --human-readable --link-dest="${BASEDIR}/${LATESTBKUP}" "${DATADIR}/" "${BASEDIR}/backup-$(date +%Y%m%d-%H%M%S)"
 
     # 保存期間を過ぎたバックアップ削除
     while [ $(ls -v ${BASEDIR} | grep -c "backup-") -gt ${PERIOD_DAYS} ]; do
@@ -71,7 +75,7 @@ data:
     BASEDIR="/mnt/backupDb" #バックアップ先の親ディレクトリ
     LATESTBKUP=$(ls -v ${BASEDIR} | grep "backup-" | tail -n 1) #直近のバックアップのディレクトリ名
     # バックアップ実行
-    rsync --archive --hard-links --acls --xattrs --stats --human-readable --link-dest="${BASEDIR}/${LATESTBKUP}" "${DATADIR}/" "${BASEDIR}/backup-$(date +%Y%m%d-%H%M%S)"
+    rsync --archive --one-file-system --acls --xattrs --stats --human-readable --link-dest="${BASEDIR}/${LATESTBKUP}" "${DATADIR}/" "${BASEDIR}/backup-$(date +%Y%m%d-%H%M%S)"
 
     # 保存期間を過ぎたバックアップ削除
     while [ $(ls -v ${BASEDIR} | grep -c "backup-") -gt ${PERIOD_DAYS} ]; do
@@ -92,7 +96,7 @@ metadata:
   labels:
     app: my-drupal
 spec:
-  schedule: "0 1 * * *"
+  schedule: "30 1 * * *"
   timeZone: Asia/Tokyo
   concurrencyPolicy: Forbid
   jobTemplate:
@@ -126,7 +130,7 @@ spec:
                 - name: backup-data-persistent-storage
                   mountPath: /mnt/backupDb
                   subPath: db
-          restartPolicy: OnFailure
+          restartPolicy: Never
           volumes:
             - name: backup-script-file
               configMap:

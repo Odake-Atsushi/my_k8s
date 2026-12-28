@@ -12,37 +12,9 @@ spec:
   volumeMode: Filesystem
   persistentVolumeReclaimPolicy: Retain
   nfs:
-    server: atsushi.local
+    server: 192.168.128.10 #atsushi.local
     path: /mnt/storage/nextcloud
-# #NFS
-# apiVersion: v1
-# kind: PersistentVolume
-# metadata:
-#   name: mydata-pv
-# spec:
-#   storageClassName: my-data
-#   capacity:
-#     storage: 512Gi
-#   accessModes:
-#     - ReadWriteOnce
-#   volumeMode: Filesystem
-#   persistentVolumeReclaimPolicy: Retain
-#   nfs:
-#     server: atsushi.local
-#     path: /mnt/storage/nextcloud/data
-# ---
-# apiVersion: v1
-# kind: PersistentVolume
-# metadata:
-#   name: mydb-pv
-# spec:
-#   storageClassName: my-db
-#   capacity:
-#     storage: 64Gi
-#   accessModes:
-#     - ReadWriteOnce
-#   volumeMode: Filesystem
-#   persistentVolumeReclaimPolicy: Retain
-#   nfs:
-#     server: atsushi.local
-#     path: /mnt/storage/nextcloud/db
+  mountOptions:
+    - soft
+    - timeo=100     # 10秒でタイムアウト（単位は0.1秒）
+    - retrans=5    # 5回再試行してダメならエラーを返す

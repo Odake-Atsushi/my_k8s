@@ -11,18 +11,19 @@ resources:
   - nextcloud_cron_deployment.yaml
   - office-deployment.yaml
   - office-nginx-deployment.yaml
+  - traefik_config.yaml
   - ingress-service.yaml
   - backup.yaml
 images:
   - name: nextcloud
-    newTag: "32.0.2-fpm"
+    newTag: "35.0.4-fpm"
   - name: mariadb
-    newTag: "11.4"
+    newTag: "12.3"
   - name: nginx
-    newTag: "1.28"
+    newTag: "1.30"
   - name: redis
-    newTag: "8.4"
+    newTag: "8.12"
   - name: collabora/code
-    newTag: "25.04.7.3.1"
+    newTag: "26.04.6.2.1"
   - name: debian
-    newTag: "12.12"
+    newTag: "13.8"
