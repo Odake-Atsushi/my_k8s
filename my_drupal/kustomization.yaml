@@ -11,7 +11,7 @@ resources:
   - backup.yaml
 images:
   - name: drupal
-    newTag: "11.5.1"
+    newTag: "12.0.1"
   - name: mariadb
     newTag: "12.3"
   - name: debian
