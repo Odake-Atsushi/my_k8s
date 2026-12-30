@@ -1,5 +1,10 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
+configMapGenerator:
+- name: my-mcp-server-script
+  files:
+    - ./src/my-mcp-server.py
+
 resources:
   - https://raw.githubusercontent.com/ROCm/k8s-device-plugin/master/k8s-ds-amdgpu-dp.yaml
   - my_namespace.yaml
@@ -33,11 +38,6 @@ images:
     newTag: "python3.15-trixie-slim"
   - name: ghcr.io/open-webui/open-webui
     newTag: "v0.14.3"
-
+  #
   - name: "rocm/k8s-device-plugin"
     newTag: "1.31.0.12"
-
-configMapGenerator:
-- name: my-mcp-server-script
-  files:
-    - ./src/my-mcp-server.py

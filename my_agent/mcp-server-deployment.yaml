@@ -38,19 +38,16 @@ spec:
       containers:
         - image: ghcr.io/astral-sh/uv:debian-slim # python3.15-trixie-slim
           name: mcp-server
-          lifecycle:
-            postStart:
-              exec:
-                command: ["/bin/bash", "-c"]
-                  args:
-                    - |
-                      # ライブラリのインストール
-                      uv add "mcp[cli]>=1.6.0"
-                      uv add "httpx>=0.27.0"
-                      uv add "qdrant-client>=1.12.0"
+          command: ["/bin/bash", "-c"]
+          args:
+            - |
+              # ライブラリのインストール
+              uv add "mcp[cli]>=1.6.0"
+              uv add "httpx>=0.27.0"
+              uv add "qdrant-client>=1.12.0"
 
-                      # MCPサーバーの起動
-                      uv run /usr/local/bin/my-mcp-server.py
+              # MCPサーバーの起動
+              uv run /usr/local/bin/my-mcp-server.py
           env:
             - name: SEARXNG_URL
               value: "http://searxng-service:8888"

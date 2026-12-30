@@ -3,6 +3,7 @@ apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   name: model-data-pv-claim
+  namespace: my-agent
   labels:
     app: my-agent-model
 spec:
@@ -19,6 +20,7 @@ apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   name: agent-data-pv-claim
+  namespace: my-agent
   labels:
     app: my-agent-app
 spec:
@@ -28,4 +30,4 @@ spec:
   volumeMode: Filesystem
   resources:
     requests:
-      storage: 32Gi
+      storage: 64Gi
