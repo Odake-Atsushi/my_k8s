@@ -1,0 +1,30 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: agent-ingress
+  namespace: my-agent
+  annotations:
+    ingress.kubernetes.io/force-ssl-redirect: "false"
+    kubernetes.io/tls-acme: "true"
+    #
+    cert-manager.io/cluster-issuer: "my-cluster-issuer"
+    #
+    traefik.ingress.kubernetes.io/service.serverstransport: agent-traefik-config@kubernetescrd
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts:
+        # ドメイン記載
+        - agent.oahs.f5.si
+      secretName: my-cluster-issuer-secret # cert-managerはこのシークレットに作成した証明書を格納する
+  rules:
+    - host: agent.oahs.f5.si
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: agent-ui-service
+                port:
+                  number: 8080

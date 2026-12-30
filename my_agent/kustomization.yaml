@@ -1,0 +1,43 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - https://raw.githubusercontent.com/ROCm/k8s-device-plugin/master/k8s-ds-amdgpu-dp.yaml
+  - my_namespace.yaml
+  - secrets_data.yaml
+  - my_nfs.yaml
+  - my_storage.yaml
+  - ollama-deployment.yaml
+  - searxng-deployment.yaml
+  - Crawl4AI-deployment.yaml
+  - qdrant-deployment.yaml
+  - speaches-deployment.yaml
+  - mcp-server-deployment.yaml
+  - OpenWebUI-deployment.yaml
+  #
+  - letsencrypt-issuer.yaml
+  - traefik_config.yaml
+  - ingress-service.yaml
+
+images:
+  - name: ollama/ollama
+    newTag: "0.40.26"
+  - name: searxng/searxng
+    newTag: "2026.12.29-66aa12c6f"
+  - name: unclecode/crawl4ai
+    newTag: "0.9.7"
+  - name: qdrant/qdrant
+    newTag: "v1.21"
+  - name: ghcr.io/speaches-ai/speaches
+    newTag: "latest-cpu"
+  - name: ghcr.io/astral-sh/uv
+    newTag: "python3.15-trixie-slim"
+  - name: ghcr.io/open-webui/open-webui
+    newTag: "v0.14.3"
+
+  - name: "rocm/k8s-device-plugin"
+    newTag: "1.31.0.12"
+
+configMapGenerator:
+- name: my-mcp-server-script
+  files:
+    - ./src/my-mcp-server.py

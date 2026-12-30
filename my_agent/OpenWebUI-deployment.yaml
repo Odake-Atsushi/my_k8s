@@ -1,0 +1,101 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: agent-ui-service
+  namespace: my-agent
+  labels:
+    app: my-agent-ui
+spec:
+  ports:
+    - port: 8080
+      targetPort: 8080
+  selector:
+    app: my-agent-ui
+    tier: backend
+  type: ClusterIP
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: agent-ui-deployment
+  namespace: my-agent
+  labels:
+    app: my-agent-ui
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: my-agent-ui
+      tier: backend
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      labels:
+        app: my-agent-ui
+        tier: backend
+    spec:
+      containers:
+        - image: ghcr.io/open-webui/open-webui:main
+          name: open-webui
+          env:
+            - name: WEBUI_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: open-webui-secret-key
+                  key: secret_key
+            # Ollama連携設定
+            - name: OLLAMA_BASE_URL
+              value: "http://ollama-service:11434"
+            - name: DEFAULT_MODELS
+              value: "qwen4:35b-a3b"
+            # Open WebUI内蔵RAG/Web検索も連携可能にしておく
+            - name: RAG_EMBEDDING_ENGINE
+              value: "ollama"
+            - name: RAG_OLLAMA_BASE_URL
+              value: "http://ollama-service:11434"
+            - name: RAG_EMBEDDING_MODEL
+              value: "embeddinggemma-2:740m"
+            - name: ENABLE_RAG_WEB_SEARCH
+              value: "true"
+            - name: RAG_WEB_SEARCH_ENGINE
+              value: "searxng"
+            - name: SEARXNG_QUERY_URL
+              value: "http://searxng-service:8888/search?q=<query>"
+            - name: VECTOR_DB
+              value: "qdrant"
+            - name: QDRANT_URI
+              value: "http://qdrant-service:6333"
+            # 音声認識（Speaches）
+            - name: AUDIO_STT_ENGINE
+              value: "openai"
+            - name: AUDIO_STT_OPENAI_API_BASE_URL
+              value: "http://speaches-service:8000/v1"
+            - name: AUDIO_STT_OPENAI_API_KEY
+              value: "sk-local"
+            - name: AUDIO_STT_MODEL
+              value: "Systran/faster-whisper-medium"
+            # 任意: TTSもSpeachesを使う場合
+            - name: AUDIO_TTS_ENGINE
+              value: "openai"
+            - name: AUDIO_TTS_OPENAI_API_BASE_URL
+              value: "http://speaches-service:8000/v1"
+            - name: AUDIO_TTS_OPENAI_API_KEY
+              value: "sk-local"
+          ports:
+            - containerPort: 8080
+          volumeMounts:
+            - name: open-webui-persistent-storage
+              mountPath: /app/backend/data
+              subPath: OpenWebUI
+          resources:
+            limits:
+              cpu: "1"
+              memory: 4Gi
+            requests:
+              cpu: "1"
+              memory: 4Gi
+      volumes:
+        - name: open-webui-persistent-storage
+          persistentVolumeClaim:
+            claimName: agent-data-pv-claim

@@ -52,10 +52,8 @@ spec:
 
               # 目的のモデルをプルする
               echo "Pulling model..."
-              ollama pull gemma4:26b
               ollama pull qwen4:35b-a3b
-              ollama pull muse-glimmer-1.5:30b
-              ollama pull embeddinggemma-2:440m
+              ollama pull embeddinggemma-2:740m
 
               # プルが完了したら、バックグラウンドのサーバーを終了して正常終了させる
               echo "Model pull complete. Shutting down init server."

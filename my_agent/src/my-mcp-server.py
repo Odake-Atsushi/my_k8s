@@ -1,0 +1,215 @@
+import os
+import httpx
+from pathlib import Path
+from typing import Optional
+from mcp.server.fastmcp import FastAPI
+from qdrant_client import QdrantClient
+from qdrant_client.models import Distance, VectorParams, PointStruct
+import uuid
+
+##############################################################
+# 環境変数
+##############################################################
+# Web検索
+SEARXNG_URL = os.getenv("SEARXNG_URL", "http://searxng:8080")
+# Webスクレイピング
+CRAWL4AI_URL = os.getenv("CRAWL4AI_URL", "http://crawl4ai:11235")
+CRAWL4AI_TOKEN = os.getenv("CRAWL4AI_TOKEN", "local-crawl4ai-token")
+# LLM（ollama）
+OLLAMA_URL = os.getenv("OLLAMA_URL", "http://ollama:11434")
+EMBED_MODEL = os.getenv("EMBED_MODEL", "nomic-embed-text")
+# ベクトルデータベース
+QDRANT_URL = os.getenv("QDRANT_URL", "http://qdrant:6333")
+COLLECTION_NAME = "my_agent_db"
+# 文字起こし
+SPEACHES_URL = os.getenv("SPEACHES_URL", "http://speaches:8000")
+SPEACHES_MODEL = os.getenv("SPEACHES_MODEL", "Systran/faster-whisper-medium")
+# ワークスペースディレクトリ
+WORKSPACE_DIR = Path(os.getenv("WORKSPACE_DIR", "/workspace")).resolve()
+WORKSPACE_DIR.mkdir(parents=True, exist_ok=True)
+
+##############################################################
+# MCPサーバーとQdrantクライアントの初期化
+##############################################################
+mcp = FastMCP("my-agent-tools", host="0.0.0.0", port=8000)
+qdrant = QdrantClient(url=QDRANT_URL)
+
+
+# ワークスペースディレクトリの安全なパスを返す関数（パストラバーサル防止）
+def _safe_path(rel_path: str) -> Path:
+    target = (WORKSPACE_DIR / rel_path).resolve()
+    if not target.is_relative_to(WORKSPACE_DIR):
+        raise ValueError("Access outside workspace directory is forbidden.")
+    return target
+
+
+# ---------------------------------------------------------
+# 1. Web検索 (SearXNG)
+# ---------------------------------------------------------
+@mcp.tool()
+async def web_search(query: str, max_results: int = 5) -> str:
+    """SearXNGを使ってWeb検索を実行し、タイトル・URL・スニペットを返す。"""
+    async with httpx.AsyncClient(timeout=30.0) as client:
+        res = await client.get(
+            f"{SEARXNG_URL}/search",
+            params={"q": query, "format": "json", "language": "ja"},
+        )
+        res.raise_for_status()
+        results = res.json().get("results", [])[:max_results]
+        if not results:
+            return "検索結果が見つかりませんでした。"
+        lines = []
+        for i, r in enumerate(results, 1):
+            lines.append(
+                f"{i}. {r.get('title')}\n   URL: {r.get('url')}\n   {r.get('content', '')}"
+            )
+        return "\n\n".join(lines)
+
+
+# ---------------------------------------------------------
+# 2. Webページ取得 (Crawl4AI)
+# ---------------------------------------------------------
+@mcp.tool()
+async def fetch_webpage(url: str) -> str:
+    """指定URLのWebページを取得し、LLM向けにクリーンなMarkdownとして返す。"""
+    headers = {"Authorization": f"Bearer {CRAWL4AI_TOKEN}"}
+    payload = {"urls": [url], "priority": 10}
+    async with httpx.AsyncClient(timeout=60.0) as client:
+        res = await client.post(f"{CRAWL4AI_URL}/crawl", json=payload, headers=headers)
+        res.raise_for_status()
+        data = res.json()
+        results = data.get("results", [])
+        if not results:
+            return "ページの取得に失敗しました。"
+        md = results[0].get("markdown", "")
+        if isinstance(md, dict):
+            return md.get("raw_markdown", "")
+        return str(md)
+
+
+# ---------------------------------------------------------
+# 3. RAG (Qdrant + Ollama Embeddings)
+# ---------------------------------------------------------
+async def _get_embedding(text: str) -> list[float]:
+    async with httpx.AsyncClient(timeout=60.0) as client:
+        res = await client.post(
+            f"{OLLAMA_URL}/api/embeddings",
+            json={"model": EMBED_MODEL, "prompt": text},
+        )
+        res.raise_for_status()
+        return res.json()["embedding"]
+
+
+@mcp.tool()
+async def rag_ingest(text: str, source: str = "manual") -> str:
+    """テキストをベクトル化してローカルRAG(Qdrant)に保存する。"""
+    vector = await _get_embedding(text)
+    collections = [c.name for c in qdrant.get_collections().collections]
+    if COLLECTION_NAME not in collections:
+        qdrant.create_collection(
+            collection_name=COLLECTION_NAME,
+            vectors_config=VectorParams(size=len(vector), distance=Distance.COSINE),
+        )
+    point_id = str(uuid.uuid4())
+    qdrant.upsert(
+        collection_name=COLLECTION_NAME,
+        points=[
+            PointStruct(
+                id=point_id,
+                vector=vector,
+                payload={"text": text, "source": source},
+            )
+        ],
+    )
+    return f"RAGに保存しました (id={point_id}, source={source})"
+
+
+@mcp.tool()
+async def rag_search(query: str, top_k: int = 3) -> str:
+    """ローカルRAG(Qdrant)からクエリに類似したドキュメントを検索する。"""
+    collections = [c.name for c in qdrant.get_collections().collections]
+    if COLLECTION_NAME not in collections:
+        return "RAGコレクションがまだ作成されていません。"
+    vector = await _get_embedding(query)
+    hits = qdrant.search(
+        collection_name=COLLECTION_NAME, query_vector=vector, limit=top_k
+    )
+    if not hits:
+        return "関連するドキュメントが見つかりませんでした。"
+    output = []
+    for i, h in enumerate(hits, 1):
+        output.append(
+            f"[{i}] (score={h.score:.3f}, source={h.payload.get('source')})\n{h.payload.get('text')}"
+        )
+    return "\n\n---\n\n".join(output)
+
+
+# ---------------------------------------------------------
+# 4. 文字起こし (speaches)
+# ---------------------------------------------------------
+@mcp.tool()
+async def transcribe_audio(
+    file_path: str,
+    language: Optional[str] = "ja",
+    model: Optional[str] = None,
+) -> str:
+    """workspace内の音声ファイル(.mp3, .wav, .m4a等)をSpeachesで文字起こしする。"""
+    target = _safe_path(file_path)
+    if not target.exists():
+        return f"ファイルが見つかりません: {file_path}"
+    async with httpx.AsyncClient(timeout=300.0) as client:
+        with open(target, "rb") as f:
+            files = {"file": (target.name, f, "application/octet-stream")}
+            data = {"model": model or SPEACHES_MODEL}
+            if language:
+                data["language"] = language
+            res = await client.post(
+                f"{SPEACHES_URL}/v1/audio/transcriptions", files=files, data=data
+            )
+            res.raise_for_status()
+            return res.json().get("text", "")
+
+
+# ---------------------------------------------------------
+# 5. ファイル操作 (Workspace PVC)
+# ---------------------------------------------------------
+@mcp.tool()
+def list_files(subdir: str = "") -> str:
+    """workspace内のファイル・ディレクトリ一覧を取得する。"""
+    target = _safe_path(subdir)
+    if not target.exists():
+        return f"ディレクトリが存在しません: {subdir}"
+    items = sorted(target.iterdir(), key=lambda p: (not p.is_dir(), p.name))
+    return (
+        "\n".join(
+            f"{'[DIR] ' if p.is_dir() else '[FILE]'} {p.relative_to(WORKSPACE_DIR)}"
+            for p in items
+        )
+        or "(空です)"
+    )
+
+
+@mcp.tool()
+def read_file(file_path: str) -> str:
+    """workspace内のテキストファイルを読み込む。"""
+    target = _safe_path(file_path)
+    if not target.is_file():
+        return f"ファイルが見つかりません: {file_path}"
+    return target.read_text(encoding="utf-8")
+
+
+@mcp.tool()
+def write_file(file_path: str, content: str) -> str:
+    """workspace内にテキストファイルを書き込む（既存の場合は上書き）。"""
+    target = _safe_path(file_path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(content, encoding="utf-8")
+    return f"保存しました: {file_path}"
+
+
+##############################################################
+# MCPサーバーとQdrantクライアントの初期化
+##############################################################
+if __name__ == "__main__":
+    # SSE / HTTP モードで起動
+    mcp.run(transport="sse")

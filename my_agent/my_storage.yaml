@@ -1,4 +1,4 @@
-# Ollama
+# AI model
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
