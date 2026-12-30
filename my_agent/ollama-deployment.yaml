@@ -61,6 +61,7 @@ spec:
           volumeMounts:
             - name: ollama-persistent-storage
               mountPath: /root/.ollama
+              subPath: ollama
       containers:
         - image: ollama/ollama:latest #ollama/ollama:rocm
           name: ollama
