@@ -1,0 +1,58 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: crawl4ai-service
+  namespace: my-agent
+  labels:
+    app: my-crawl4ai
+spec:
+  ports:
+    - port: 11235
+      targetPort: 11235
+  selector:
+    app: my-crawl4ai
+    tier: backend
+  type: ClusterIP
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: crawl4ai-deployment
+  namespace: my-agent
+  labels:
+    app: my-crawl4ai
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: my-crawl4ai
+      tier: backend
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      labels:
+        app: my-crawl4ai
+        tier: backend
+    spec:
+      containers:
+        - image: unclecode/crawl4ai:latest
+          name: crawl4ai
+          env:
+            - name: CRAWL4AI_API_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: crawl4ai-secret-key
+                  key: api_token
+          ports:
+            - containerPort: 11235
+          resources:
+            limits:
+              cpu: "512m"
+              memory: 4Gi
+            requests:
+              cpu: "512m"
+              memory: 4Gi
+#
+##############################
+# http://crawl4ai-service:11235

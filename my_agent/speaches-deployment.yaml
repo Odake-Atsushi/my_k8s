@@ -1,0 +1,71 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: speaches-service
+  namespace: my-agent
+  labels:
+    app: my-speaches
+spec:
+  ports:
+    - port: 8000
+      targetPort: 8000
+  selector:
+    app: my-speaches
+    tier: backend
+  type: ClusterIP
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: speaches-deployment
+  namespace: my-agent
+  labels:
+    app: my-speaches
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: my-speaches
+      tier: backend
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      labels:
+        app: my-speaches
+        tier: backend
+    spec:
+      containers:
+        - image: ghcr.io/speaches-ai/speaches:latest-cpu
+          name: speaches
+          env:
+            - name: UVICORN_HOST
+              value: "0.0.0.0"
+            - name: UVICORN_PORT
+              value: "8000"
+            - name: HF_HUB_DISABLE_TELEMETRY
+              value: "1"
+            # 必要に応じてアイドル時のモデル自動アンロード秒数などを調整
+          ports:
+            - containerPort: 8000
+          volumeMounts:
+            - name: speaches-persistent-storage
+              mountPath: /home/ubuntu/.cache/huggingface
+              subPath: speaches
+            - name: my-workspace
+              mountPath: /workspace
+              subPath: workspace
+          resources:
+            limits:
+              cpu: "1"
+              memory: 4Gi
+            requests:
+              cpu: "1"
+              memory: 4Gi
+      volumes:
+        - name: speaches-persistent-storage
+          persistentVolumeClaim:
+            claimName: model-data-pv-claim
+        - name: my-workspace
+          persistentVolumeClaim:
+            claimName: agent-data-pv-claim

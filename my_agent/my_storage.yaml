@@ -1,0 +1,31 @@
+# Ollama
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: model-data-pv-claim
+  labels:
+    app: my-agent-model
+spec:
+  storageClassName: model-data
+  accessModes:
+    - ReadWriteMany
+  volumeMode: Filesystem
+  resources:
+    requests:
+      storage: 128Gi
+---
+#AI Agent
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: agent-data-pv-claim
+  labels:
+    app: my-agent-app
+spec:
+  storageClassName: agent-data
+  accessModes:
+    - ReadWriteMany
+  volumeMode: Filesystem
+  resources:
+    requests:
+      storage: 32Gi

@@ -1,0 +1,45 @@
+# NFS
+# Model data
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: model-data-pv
+  namespace: my-agent
+spec:
+  storageClassName: model-data
+  capacity:
+    storage: 128Gi
+  accessModes:
+    - ReadWriteMany
+  volumeMode: Filesystem
+  persistentVolumeReclaimPolicy: Retain
+  nfs:
+    server: 192.168.128.10 #atsushi.local
+    path: /home/atsushi/model_data
+  mountOptions:
+    - soft
+    - timeo=100     # 10秒でタイムアウト（単位は0.1秒）
+    - retrans=5    # 5回再試行してダメならエラーを返す
+---
+# NFS
+# AI Agent
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: agent-data-pv
+  namespace: my-agent
+spec:
+  storageClassName: agent-data
+  capacity:
+    storage: 64Gi
+  accessModes:
+    - ReadWriteMany
+  volumeMode: Filesystem
+  persistentVolumeReclaimPolicy: Retain
+  nfs:
+    server: 192.168.128.10 #atsushi.local
+    path: /mnt/storage/Agent
+  mountOptions:
+    - soft
+    - timeo=100     # 10秒でタイムアウト（単位は0.1秒）
+    - retrans=5    # 5回再試行してダメならエラーを返す

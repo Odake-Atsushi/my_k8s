@@ -1,0 +1,112 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: searxng-service
+  namespace: my-agent
+  labels:
+    app: my-SearXNG
+spec:
+  ports:
+    - port: 8888
+      targetPort: 8080
+  selector:
+    app: my-SearXNG
+    tier: backend
+  type: ClusterIP
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: searxng-setup-script
+  namespace: my-agent
+data:
+  searxng-setting-script.sh: |
+    #!/bin/ash
+
+    while [ ! -f /etc/searxng/settings.yml ]; do
+      sleep 1  # /etc/searxng/settings.ymlが存在しない場合
+    done
+
+    cp /etc/searxng/settings.yml /etc/searxng/settings_default.yml
+    #echo "server:" >> /etc/searxng/settings.yml
+    echo "  limiter: false" >> /etc/searxng/settings.yml
+    echo "  public_instance: false" >> /etc/searxng/settings.yml
+    echo -e "\n" >> /etc/searxng/settings.yml
+    echo "search:" >> /etc/searxng/settings.yml
+    echo "  formats:" >> /etc/searxng/settings.yml
+    echo "    - html" >> /etc/searxng/settings.yml
+    echo "    - json" >> /etc/searxng/settings.yml
+    echo "  default_lang: \"auto\"" >> /etc/searxng/settings.yml
+    echo -e "\n" >> /etc/searxng/settings.yml
+    echo "outgoing:" >> /etc/searxng/settings.yml
+    echo "  request_timeout: 60.0" >> /etc/searxng/settings.yml
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: searxng-deployment
+  namespace: my-agent
+  labels:
+    app: my-SearXNG
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: my-SearXNG
+      tier: backend
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      labels:
+        app: my-SearXNG
+        tier: backend
+    spec:
+      containers:
+        - image: searxng/searxng:latest
+          name: searxng
+          lifecycle:
+            postStart:
+              exec:
+                command:
+                  - "/bin/ash"
+                  - "-c"
+                  - >
+                    ash /usr/local/searxng/searxng-setting-script.sh
+          env:
+            - name: BASE_URL
+              value: "http://searxng-service:8888"
+              #value: "https://search.oahs.f5.si"
+              # value: "http://searxng-service.default.svc.cluster.local"
+          ports:
+            - containerPort: 8080
+          volumeMounts:
+            - name: searxng-setting-script
+              mountPath: /usr/local/searxng/searxng-setting-script.sh
+              subPath: searxng-setting-script.sh
+          resources:
+            limits:
+              cpu: "125m"
+              memory: 512Mi
+            requests:
+              cpu: "125m"
+              memory: 512Mi
+      volumes:
+        - name: searxng-setting-script # volumeMountsで/etc/nginxにmountするやつ
+          configMap:
+            name: searxng-setup-script # ConfigMapのnginx-confを/etc/nginx以下に配置する
+##########################################################################################
+# 設定変更
+
+# kubectl exec --tty --stdin searxng-deployment-(番号) -- /bin/ash
+# cp /etc/searxng/settings.yml /etc/searxng/settings_default.yml
+# sed -i s/"- html"/"- html\n    - json\n"/g /etc/searxng/settings.yml
+# sed -i s/"request_timeout: 3.0"/"request_timeout: 10.0"/g /etc/searxng/settings.yml
+
+# 再起動
+# kubectl rollout restart deployment searxng-deployment
+
+# 確認
+# https://search.oahs.f5.si/search?lang=ja&q=ちびまる子ちゃん&format=json
+# http://searxng-service:8888/search?q=docker&format=json
