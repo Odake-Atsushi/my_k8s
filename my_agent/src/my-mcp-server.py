@@ -11,6 +11,10 @@ from qdrant_client.models import Distance, VectorParams, PointStruct
 ##############################################################
 # 環境変数
 ##############################################################
+# MCP
+MCP_HOST = os.getenv("MCP_HOST", "0.0.0.0")
+MCP_PORT = int(os.getenv("MCP_PORT", "8000"))
+MCP_TRANSPORT = os.getenv("MCP_TRANSPORT", "streamable-http")
 # Web検索
 SEARXNG_URL = os.getenv("SEARXNG_URL", "http://searxng:8080")
 # Webスクレイピング
@@ -28,10 +32,6 @@ SPEACHES_MODEL = os.getenv("SPEACHES_MODEL", "Systran/faster-whisper-medium")
 # ワークスペースディレクトリ
 WORKSPACE_DIR = Path(os.getenv("WORKSPACE_DIR", "/workspace")).resolve()
 WORKSPACE_DIR.mkdir(parents=True, exist_ok=True)
-# MCP
-MCP_HOST = os.getenv("MCP_HOST", "0.0.0.0")
-MCP_PORT = int(os.getenv("MCP_PORT", "8000"))
-MCP_TRANSPORT = os.getenv("MCP_TRANSPORT", "streamable-http")
 
 ##############################################################
 # MCPサーバーとQdrantクライアントの初期化
@@ -136,15 +136,19 @@ async def rag_search(query: str, top_k: int = 3) -> str:
     if COLLECTION_NAME not in collections:
         return "RAGコレクションがまだ作成されていません。"
     vector = await _get_embedding(query)
-    hits = qdrant.search(
-        collection_name=COLLECTION_NAME, query_vector=vector, limit=top_k
+    response = qdrant.query_points(
+        collection_name=COLLECTION_NAME,
+        query=vector,
+        limit=top_k,
     )
+    hits = response.points
     if not hits:
         return "関連するドキュメントが見つかりませんでした。"
     output = []
     for i, h in enumerate(hits, 1):
+        payload = h.payload or {}
         output.append(
-            f"[{i}] (score={h.score:.3f}, source={h.payload.get('source')})\n{h.payload.get('text')}"
+            f"[{i}] (score={h.score:.3f}, source={payload.get('source')})\n{payload.get('text')}"
         )
     return "\n\n---\n\n".join(output)
 
@@ -219,7 +223,6 @@ def main() -> None:
     if MCP_TRANSPORT == "sse":
         mcp.run(transport="sse", host=MCP_HOST, port=MCP_PORT)
     else:
-        # Streamable HTTP (既定: /mcp)
         mcp.run(transport="streamable-http", host=MCP_HOST, port=MCP_PORT)
 
 
