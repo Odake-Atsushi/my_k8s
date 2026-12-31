@@ -80,7 +80,7 @@ spec:
             - name: SPEACHES_URL
               value: "http://speaches-service:8000"
             - name: SPEACHES_MODEL
-              value: "Systran/faster-whisper-medium"
+              value: "kotoba-tech/kotoba-whisper-v2.0-faster"
             - name: WORKSPACE_DIR
               value: "/workspace"
           ports:

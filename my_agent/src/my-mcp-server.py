@@ -30,7 +30,7 @@ QDRANT_URL = os.getenv("QDRANT_URL", "http://qdrant:6333")
 COLLECTION_NAME = "my_agent_db"
 # 文字起こし
 SPEACHES_URL = os.getenv("SPEACHES_URL", "http://speaches:8000")
-SPEACHES_MODEL = os.getenv("SPEACHES_MODEL", "Systran/faster-whisper-medium")
+SPEACHES_MODEL = os.getenv("SPEACHES_MODEL", "Systran/faster-whisper-small")
 # ワークスペースディレクトリ
 WORKSPACE_DIR = Path(os.getenv("WORKSPACE_DIR", "/workspace")).resolve()
 WORKSPACE_DIR.mkdir(parents=True, exist_ok=True)

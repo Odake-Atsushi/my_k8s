@@ -35,6 +35,24 @@ spec:
         app: my-speaches
         tier: backend
     spec:
+      initContainers:
+        - image: ghcr.io/speaches-ai/speaches:latest-cpu
+          name: init-speaches-model-download
+          securityContext:
+            runAsUser: 0
+          env:
+            - name: HF_HUB_CACHE
+              value: /home/ubuntu/.cache/huggingface/hub
+            - name: HF_HUB_DISABLE_TELEMETRY
+              value: "1"
+          command: ["/bin/bash", "-c"]
+          args:
+            - |
+              chown -R ubuntu:ubuntu /home/ubuntu/.cache/huggingface/hub
+          volumeMounts:
+            - name: speaches-persistent-storage
+              mountPath: /home/ubuntu/.cache/huggingface/hub
+              subPath: speaches
       containers:
         - image: ghcr.io/speaches-ai/speaches:latest-cpu
           name: speaches
@@ -43,6 +61,8 @@ spec:
               value: "0.0.0.0"
             - name: UVICORN_PORT
               value: "8000"
+            - name: HF_HUB_CACHE
+              value: /home/ubuntu/.cache/huggingface/hub
             - name: HF_HUB_DISABLE_TELEMETRY
               value: "1"
             # 必要に応じてアイドル時のモデル自動アンロード秒数などを調整
@@ -50,7 +70,7 @@ spec:
             - containerPort: 8000
           volumeMounts:
             - name: speaches-persistent-storage
-              mountPath: /home/ubuntu/.cache/huggingface
+              mountPath: /home/ubuntu/.cache/huggingface/hub
               subPath: speaches
             - name: my-workspace
               mountPath: /workspace
