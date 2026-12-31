@@ -162,7 +162,7 @@ async def rag_search(query: str, top_k: int = 3) -> str:
 async def transcribe_audio(
     file_path: str,
     language: Optional[str] = "ja",
-    model: Optional[str] = None,
+    model: Optional[str] = SPEACHES_MODEL,
 ) -> str:
     """workspace内の音声ファイル(.mp3, .wav, .m4a等)をSpeachesで文字起こしする。"""
     target = _safe_path(file_path)
@@ -171,7 +171,7 @@ async def transcribe_audio(
     async with httpx.AsyncClient(timeout=3600.0) as client:
         with open(target, "rb") as f:
             files = {"file": (target.name, f, "application/octet-stream")}
-            data = {"model": model or SPEACHES_MODEL}
+            data = {"model": model}
             if language:
                 data["language"] = language
             res = await client.post(
@@ -179,6 +179,30 @@ async def transcribe_audio(
             )
             res.raise_for_status()
             return res.json().get("text", "")
+
+
+@mcp.tool()
+async def list_downloaded_models(task: Optional[str] = None) -> str:
+    """Speachesサーバーの /v1/models を参照して事前ダウンロード済みモデル一覧を返す。"""
+    async with httpx.AsyncClient(timeout=60.0, trust_env=False) as client:
+        res = await client.get(f"{SPEACHES_URL}/v1/models")
+        res.raise_for_status()
+        data = res.json().get("data", [])
+    task_filter = task.strip().lower() if task and task.strip() else None
+    lines: list[str] = []
+    for m in data:
+        if not isinstance(m, dict):
+            continue
+        model_id = m.get("id")
+        if not model_id:
+            continue
+        model_task = str(m.get("task") or m.get("owned_by") or "-")
+        if task_filter and task_filter not in model_task.lower():
+            continue
+        lines.append(f"- {model_id} ({model_task})")
+    if not lines:
+        return "事前ダウンロード済みのモデルは見つかりませんでした。"
+    return f"事前ダウンロード済みモデル ({len(lines)}件):\n" + "\n".join(lines)
 
 
 # ---------------------------------------------------------
