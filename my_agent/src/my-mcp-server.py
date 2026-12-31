@@ -5,6 +5,12 @@ from typing import Optional
 from datetime import datetime
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+import io
+import math
+import tempfile
+import wave
+import av
+
 import httpx
 from mcp.server.mcpserver import MCPServer
 from qdrant_client import QdrantClient
@@ -158,27 +164,97 @@ async def rag_search(query: str, top_k: int = 3) -> str:
 # ---------------------------------------------------------
 # 4. 文字起こし (speaches)
 # ---------------------------------------------------------
+def _to_wav_16k_mono(src: Path, dst: Path) -> None:
+    """PyAVで音声を 16kHz / モノラル / 16-bit PCM WAV に正規化して保存する。"""
+    resampler = av.AudioResampler(format="s16", layout="mono", rate=16000)
+    with av.open(str(src)) as container, wave.open(str(dst), "wb") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(16000)
+        audio_streams = container.streams.audio
+        if not audio_streams:
+            raise ValueError(f"音声ストリームが見つかりません: {src}")
+        stream = audio_streams[0]
+        for frame in container.decode(stream):
+            for out in resampler.resample(frame):
+                wf.writeframes(out.to_ndarray().tobytes())
+        for out in resampler.resample(None):
+            wf.writeframes(out.to_ndarray().tobytes())
+
+
+def _iter_chunks(wav_path: Path, chunk_seconds: int):
+    """16kHz/mono/16-bit WAV を (index, start_s, end_s, wav_bytes) で順次返す。"""
+    with wave.open(str(wav_path), "rb") as wf:
+        rate = wf.getframerate()
+        width = wf.getsampwidth()
+        channels = wf.getnchannels()
+        total_frames = wf.getnframes()
+        step = max(1, chunk_seconds * rate)
+        for i, start in enumerate(range(0, total_frames, step)):
+            end = min(total_frames, start + step)
+            wf.setpos(start)
+            pcm = wf.readframes(end - start)
+            buf = io.BytesIO()
+            with wave.open(buf, "wb") as out:
+                out.setnchannels(channels)
+                out.setsampwidth(width)
+                out.setframerate(rate)
+                out.writeframes(pcm)
+            yield i, start // rate, math.ceil(end / rate), buf.getvalue()
+
+
 @mcp.tool()
 async def transcribe_audio(
     file_path: str,
     language: Optional[str] = "ja",
     model: Optional[str] = SPEACHES_MODEL,
+    chunk_seconds: int = 180,
 ) -> str:
-    """workspace内の音声ファイル(.mp3, .wav, .m4a等)をSpeachesで文字起こしする。"""
+    """音声を16kHzモノラルWAV化して分割し、Speachesで順番に文字起こしする。"""
     target = _safe_path(file_path)
     if not target.exists():
         return f"ファイルが見つかりません: {file_path}"
-    async with httpx.AsyncClient(timeout=3600.0) as client:
-        with open(target, "rb") as f:
-            files = {"file": (target.name, f, "application/octet-stream")}
-            data = {"model": model}
-            if language:
-                data["language"] = language
-            res = await client.post(
-                f"{SPEACHES_URL}/v1/audio/transcriptions", files=files, data=data
-            )
-            res.raise_for_status()
-            return res.json().get("text", "")
+    lines: list[str] = []
+    with tempfile.TemporaryDirectory() as tmpdir:
+        wav_path = Path(tmpdir) / "norm.wav"
+        _to_wav_16k_mono(target, wav_path)
+        async with httpx.AsyncClient(timeout=3600.0, trust_env=False) as client:
+            for i, start_s, end_s, chunk_wav in _iter_chunks(wav_path, chunk_seconds):
+                data = {"model": model}
+                if language:
+                    data["language"] = language
+                res = await client.post(
+                    f"{SPEACHES_URL}/v1/audio/transcriptions",
+                    files={"file": (f"chunk_{i:03d}.wav", chunk_wav, "audio/wav")},
+                    data=data,
+                )
+                res.raise_for_status()
+                text = res.json().get("text", "").strip()
+                lines.append(f"[{start_s}s-{end_s}s] {text}")
+    return "\n".join(lines)
+
+
+# @mcp.tool()
+# async def transcribe_audio(
+#     file_path: str,
+#     language: Optional[str] = "ja",
+#     model: Optional[str] = SPEACHES_MODEL,
+# ) -> str:
+#     """workspace内の音声ファイル(.mp3, .wav, .m4a等)をSpeachesで文字起こしする。"""
+#     target = _safe_path(file_path)
+#     if not target.exists():
+#         return f"ファイルが見つかりません: {file_path}"
+#     async with httpx.AsyncClient(timeout=3600.0) as client:
+#         with open(target, "rb") as f:
+#             files = {"file": (target.name, f, "application/octet-stream")}
+#             data = {"model": model}
+#             if language:
+#                 data["language"] = language
+#             res = await client.post(
+#                 f"{SPEACHES_URL}/v1/audio/transcriptions", files=files, data=data
+#             )
+#             res.raise_for_status()
+#             return res.json().get("text", "")
 
 
 @mcp.tool()
