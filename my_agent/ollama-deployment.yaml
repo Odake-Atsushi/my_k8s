@@ -67,9 +67,11 @@ spec:
           name: ollama
           env:
             - name: OLLAMA_NUM_THREADS
-              value: "11"
+              value: "8"
             - name: OLLAMA_MAX_LOADED_MODELS
               value: "2"
+            - name: OLLAMA_CONTEXT_LENGTH
+              value: "256000"
             # AMDGPU gfx90c
             - name: OLLAMA_VULKAN
               value: "true"

@@ -2,6 +2,8 @@ import os
 import uuid
 from pathlib import Path
 from typing import Optional
+from datetime import datetime
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import httpx
 from mcp.server.mcpserver import MCPServer
@@ -214,6 +216,29 @@ def write_file(file_path: str, content: str) -> str:
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(content, encoding="utf-8")
     return f"保存しました: {file_path}"
+
+
+# ---------------------------------------------------------
+# 6. 現在日時 (Timezone対応)
+# ---------------------------------------------------------
+@mcp.tool()
+def get_current_datetime(timezone: str = "Asia/Tokyo") -> str:
+    """指定されたIANAタイムゾーン（既定: Asia/Tokyo）の現在日時を返す。"""
+    try:
+        tz = ZoneInfo(timezone)
+    except ZoneInfoNotFoundError:
+        return f"不明なタイムゾーンです: {timezone}（例: Asia/Tokyo, UTC, America/New_York）"
+
+    now = datetime.now(tz)
+    weekdays_ja = ["月", "火", "水", "木", "金", "土", "日"]
+    weekday_ja = weekdays_ja[now.weekday()]
+
+    return (
+        f"iso: {now.isoformat()}\n"
+        f"formatted: {now.strftime('%Y-%m-%d %H:%M:%S')} ({weekday_ja})\n"
+        f"timezone: {timezone} ({now.tzname()})\n"
+        f"unix_timestamp: {int(now.timestamp())}"
+    )
 
 
 ##############################################################
