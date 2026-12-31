@@ -1,11 +1,12 @@
 import os
-import httpx
+import uuid
 from pathlib import Path
 from typing import Optional
-from mcp.server.fastmcp import FastAPI
+
+import httpx
+from mcp.server.mcpserver import MCPServer
 from qdrant_client import QdrantClient
 from qdrant_client.models import Distance, VectorParams, PointStruct
-import uuid
 
 ##############################################################
 # 環境変数
@@ -27,11 +28,15 @@ SPEACHES_MODEL = os.getenv("SPEACHES_MODEL", "Systran/faster-whisper-medium")
 # ワークスペースディレクトリ
 WORKSPACE_DIR = Path(os.getenv("WORKSPACE_DIR", "/workspace")).resolve()
 WORKSPACE_DIR.mkdir(parents=True, exist_ok=True)
+# MCP
+MCP_HOST = os.getenv("MCP_HOST", "0.0.0.0")
+MCP_PORT = int(os.getenv("MCP_PORT", "8000"))
+MCP_TRANSPORT = os.getenv("MCP_TRANSPORT", "streamable-http")
 
 ##############################################################
 # MCPサーバーとQdrantクライアントの初期化
 ##############################################################
-mcp = FastMCP("my-agent-tools", host="0.0.0.0", port=8000)
+mcp = MCPServer("my-agent-tools")
 qdrant = QdrantClient(url=QDRANT_URL)
 
 
@@ -208,8 +213,15 @@ def write_file(file_path: str, content: str) -> str:
 
 
 ##############################################################
-# MCPサーバーとQdrantクライアントの初期化
+# MCPサーバー起動
 ##############################################################
+def main() -> None:
+    if MCP_TRANSPORT == "sse":
+        mcp.run(transport="sse", host=MCP_HOST, port=MCP_PORT)
+    else:
+        # Streamable HTTP (既定: /mcp)
+        mcp.run(transport="streamable-http", host=MCP_HOST, port=MCP_PORT)
+
+
 if __name__ == "__main__":
-    # SSE / HTTP モードで起動
-    mcp.run(transport="sse")
+    main()

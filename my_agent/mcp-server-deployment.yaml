@@ -41,13 +41,19 @@ spec:
           command: ["/bin/bash", "-c"]
           args:
             - |
-              # ライブラリのインストール
-              uv add "mcp[cli]>=1.6.0"
-              uv add "httpx>=0.27.0"
-              uv add "qdrant-client>=1.12.0"
+              if [ ! -f /usr/local/mcp-app/pyproject.toml ]; then
+                uv init --no-readme --bare /usr/local/mcp-app
+
+                # ライブラリのインストール
+                cd /usr/local/mcp-app
+                uv add "mcp[cli]>=1.6.0"
+                uv add "httpx>=0.27.0"
+                uv add "qdrant-client>=1.12.0"
+              fi
 
               # MCPサーバーの起動
-              uv run /usr/local/bin/my-mcp-server.py
+              cd /usr/local/mcp-app
+              uv run /usr/local/mcp-app/my-mcp-server.py
           env:
             - name: SEARXNG_URL
               value: "http://searxng-service:8888"
@@ -74,22 +80,28 @@ spec:
             - containerPort: 8000
           volumeMounts:
             - name: mcp-server-script
-              mountPath: /usr/local/bin/my-mcp-server.py
+              mountPath: /usr/local/mcp-app/my-mcp-server.py
               subPath: my-mcp-server.py
             - name: my-workspace-persistent-storage
               mountPath: /workspace
               subPath: workspace
+            - name: mcp-app-persistent-storage
+              mountPath: /usr/local/mcp-app
+              subPath: mcp-app
           resources:
             limits:
               cpu: "125m"
-              memory: 256Mi
+              memory: 1Gi
             requests:
               cpu: "125m"
-              memory: 256Mi
+              memory: 1Gi
       volumes:
         - name: mcp-server-script
           configMap:
             name: my-mcp-server-script
         - name: my-workspace-persistent-storage
+          persistentVolumeClaim:
+            claimName: agent-data-pv-claim
+        - name: mcp-app-persistent-storage
           persistentVolumeClaim:
             claimName: agent-data-pv-claim
