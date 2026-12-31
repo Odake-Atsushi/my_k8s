@@ -98,10 +98,10 @@ spec:
           resources:
             limits:
               cpu: "125m"
-              memory: 1Gi
+              memory: 512Mi
             requests:
               cpu: "125m"
-              memory: 1Gi
+              memory: 512Mi
       volumes:
         - name: mcp-server-script
           configMap:

@@ -66,6 +66,10 @@ spec:
             - name: HF_HUB_DISABLE_TELEMETRY
               value: "1"
             # 必要に応じてアイドル時のモデル自動アンロード秒数などを調整
+            - name: WHISPER__COMPUTE_TYPE
+              value: "int8"
+            - name: WHISPER__CPU_THREADS
+              value: "2"
           ports:
             - containerPort: 8000
           volumeMounts:
@@ -77,11 +81,11 @@ spec:
               subPath: workspace
           resources:
             limits:
-              cpu: "1"
-              memory: 4Gi
+              cpu: "2"
+              memory: 8Gi
             requests:
-              cpu: "1"
-              memory: 4Gi
+              cpu: "2"
+              memory: 8Gi
       volumes:
         - name: speaches-persistent-storage
           persistentVolumeClaim:

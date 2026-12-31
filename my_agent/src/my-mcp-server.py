@@ -168,7 +168,7 @@ async def transcribe_audio(
     target = _safe_path(file_path)
     if not target.exists():
         return f"ファイルが見つかりません: {file_path}"
-    async with httpx.AsyncClient(timeout=300.0) as client:
+    async with httpx.AsyncClient(timeout=3600.0) as client:
         with open(target, "rb") as f:
             files = {"file": (target.name, f, "application/octet-stream")}
             data = {"model": model or SPEACHES_MODEL}

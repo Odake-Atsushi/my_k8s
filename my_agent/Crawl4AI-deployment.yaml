@@ -49,10 +49,10 @@ spec:
           resources:
             limits:
               cpu: "512m"
-              memory: 4Gi
+              memory: 2Gi
             requests:
               cpu: "512m"
-              memory: 4Gi
+              memory: 2Gi
 #
 ##############################
 # http://crawl4ai-service:11235
