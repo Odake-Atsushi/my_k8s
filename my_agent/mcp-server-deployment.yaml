@@ -50,7 +50,7 @@ spec:
                 uv add "httpx>=0.27.0"
                 uv add "qdrant-client>=1.12.0"
                 uv add tzdata
-                uv add av
+                uv add av pyloudnorm soundfile
               fi
 
               # MCPサーバーの起動

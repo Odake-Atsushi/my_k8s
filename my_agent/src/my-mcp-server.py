@@ -1,15 +1,18 @@
 import os
 import uuid
 from pathlib import Path
-from typing import Optional
+from typing import Optional, Iterator
 from datetime import datetime
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import io
 import math
 import tempfile
-import wave
+
+# import wave
 import av
+import pyloudnorm
+import soundfile
 
 import httpx
 from mcp.server.mcpserver import MCPServer
@@ -165,42 +168,111 @@ async def rag_search(query: str, top_k: int = 3) -> str:
 # 4. 文字起こし (speaches)
 # ---------------------------------------------------------
 def _to_wav_16k_mono(src: Path, dst: Path) -> None:
-    """PyAVで音声を 16kHz / モノラル / 16-bit PCM WAV に正規化して保存する。"""
+    """PyAVでデコード・16kHz/モノラル化し、soundfileで16-bit PCM WAVへ保存する。"""
     resampler = av.AudioResampler(format="s16", layout="mono", rate=16000)
-    with av.open(str(src)) as container, wave.open(str(dst), "wb") as wf:
-        wf.setnchannels(1)  # チャンネル数（1: モノラル, 2: ステレオ）
-        wf.setsampwidth(2)  # サンプル幅（2バイト = 16bit PCM）
-        wf.setframerate(16000)  # サンプリングレート（Hz）
+    with av.open(str(src)) as container:
         audio_streams = container.streams.audio
         if not audio_streams:
             raise ValueError(f"音声ストリームが見つかりません: {src}")
-        stream = audio_streams[0]
-        for frame in container.decode(stream):
-            for out in resampler.resample(frame):
-                wf.writeframes(out.to_ndarray().tobytes())
-        for out in resampler.resample(None):
-            wf.writeframes(out.to_ndarray().tobytes())
+        with soundfile.SoundFile(
+            str(dst),
+            mode="w",
+            samplerate=16000,
+            channels=1,
+            format="WAV",
+            subtype="PCM_16",
+        ) as out_file:
+            for frame in container.decode(audio_streams[0]):
+                for out in resampler.resample(frame):
+                    pcm = out.to_ndarray().reshape(
+                        -1
+                    )  # (1, N) のint16配列を soundfile 向けに1次元化
+                    out_file.write(pcm)
+            for out in resampler.resample(None):
+                pcm = out.to_ndarray().reshape(
+                    -1
+                )  # (1, N) のint16配列を soundfile 向けに1次元化
+                out_file.write(pcm)
 
 
-def _iter_chunks(wav_path: Path, chunk_seconds: int):
-    """16kHz/mono/16-bit WAV を (index, start_s, end_s, wav_bytes) で順次返す。"""
-    with wave.open(str(wav_path), "rb") as wf:
-        rate = wf.getframerate()
-        width = wf.getsampwidth()
-        channels = wf.getnchannels()
-        total_frames = wf.getnframes()
-        step = max(1, chunk_seconds * rate)
-        for i, start in enumerate(range(0, total_frames, step)):
-            end = min(total_frames, start + step)
-            wf.setpos(start)
-            pcm = wf.readframes(end - start)
-            buf = io.BytesIO()
-            with wave.open(buf, "wb") as out:
-                out.setnchannels(channels)
-                out.setsampwidth(width)
-                out.setframerate(rate)
-                out.writeframes(pcm)
-            yield i, start // rate, math.ceil(end / rate), buf.getvalue()
+# def _to_wav_16k_mono(src: Path, dst: Path) -> None:
+#     """PyAVで音声を 16kHz / モノラル / 16-bit PCM WAV に正規化して保存する。"""
+#     resampler = av.AudioResampler(format="s16", layout="mono", rate=16000)
+#     with av.open(str(src)) as container, wave.open(str(dst), "wb") as wf:
+#         wf.setnchannels(1)  # チャンネル数（1: モノラル, 2: ステレオ）
+#         wf.setsampwidth(2)  # サンプル幅（2バイト = 16bit PCM）
+#         wf.setframerate(16000)  # サンプリングレート（Hz）
+#         audio_streams = container.streams.audio
+#         if not audio_streams:
+#             raise ValueError(f"音声ストリームが見つかりません: {src}")
+#         stream = audio_streams[0]
+#         for frame in container.decode(stream):
+#             for out in resampler.resample(frame):
+#                 wf.writeframes(out.to_ndarray().tobytes())
+#         for out in resampler.resample(None):
+#             wf.writeframes(out.to_ndarray().tobytes())
+
+
+def _encode_wav_pcm16(audio, sample_rate: int) -> bytes:
+    """音声配列を 16-bit PCM WAV バイト列へ変換する。"""
+    out_buf = io.BytesIO()
+    soundfile.write(out_buf, audio, sample_rate, format="WAV", subtype="PCM_16")
+    return out_buf.getvalue()
+
+
+def _normalize_chunk_loudness(chunk_wav: bytes, target_lufs: float = -26.0) -> bytes:
+    """チャンクWAVをラウドネス正規化する。1秒未満の末尾チャンクはそのまま返す。"""
+    audio, sample_rate = soundfile.read(io.BytesIO(chunk_wav))
+    if len(audio) < sample_rate:
+        return chunk_wav
+    meter = pyloudnorm.Meter(sample_rate)
+    loudness = meter.integrated_loudness(audio)
+    normalized_audio = pyloudnorm.normalize.loudness(audio, loudness, target_lufs)
+    return _encode_wav_pcm16(normalized_audio, sample_rate)
+
+
+def _iter_chunks(
+    wav_path: Path, chunk_seconds: int = 30, target_lufs: float = -26.0
+) -> Iterator[tuple[int, int, int, bytes]]:
+    """WAVをチャンク分割し、ラウドネス正規化済みの (index, start_s, end_s, wav_bytes) を順次返す。"""
+    with soundfile.SoundFile(str(wav_path), "r") as audio_file:
+        sample_rate = audio_file.samplerate
+        block_size = max(1, chunk_seconds * sample_rate)
+        start_frame = 0
+        for idx, block in enumerate(
+            soundfile.blocks(audio_file, blocksize=block_size, always_2d=False)
+        ):
+            frames = len(block)
+            end_frame = start_frame + frames
+            buf_chunk_wav = _encode_wav_pcm16(block, sample_rate)
+            normalized_wav = _normalize_chunk_loudness(
+                buf_chunk_wav, target_lufs=target_lufs
+            )
+            yield idx, start_frame // sample_rate, math.ceil(
+                end_frame / sample_rate
+            ), normalized_wav
+            start_frame = end_frame
+
+
+# def _iter_chunks(wav_path: Path, chunk_seconds: int):
+#     """16kHz/mono/16-bit WAV を (index, start_s, end_s, wav_bytes) で順次返す。"""
+#     with wave.open(str(wav_path), "rb") as wf:
+#         rate = wf.getframerate()
+#         width = wf.getsampwidth()
+#         channels = wf.getnchannels()
+#         total_frames = wf.getnframes()
+#         step = max(1, chunk_seconds * rate)
+#         for i, start in enumerate(range(0, total_frames, step)):
+#             end = min(total_frames, start + step)
+#             wf.setpos(start)
+#             pcm = wf.readframes(end - start)
+#             buf = io.BytesIO()
+#             with wave.open(buf, "wb") as out:
+#                 out.setnchannels(channels)
+#                 out.setsampwidth(width)
+#                 out.setframerate(rate)
+#                 out.writeframes(pcm)
+#             yield i, start // rate, math.ceil(end / rate), buf.getvalue()
 
 
 @mcp.tool()
