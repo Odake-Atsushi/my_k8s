@@ -9,7 +9,6 @@ import io
 import math
 import tempfile
 
-# import wave
 import av
 import pyloudnorm
 import soundfile
@@ -195,24 +194,6 @@ def _to_wav_16k_mono(src: Path, dst: Path) -> None:
                 out_file.write(pcm)
 
 
-# def _to_wav_16k_mono(src: Path, dst: Path) -> None:
-#     """PyAVで音声を 16kHz / モノラル / 16-bit PCM WAV に正規化して保存する。"""
-#     resampler = av.AudioResampler(format="s16", layout="mono", rate=16000)
-#     with av.open(str(src)) as container, wave.open(str(dst), "wb") as wf:
-#         wf.setnchannels(1)  # チャンネル数（1: モノラル, 2: ステレオ）
-#         wf.setsampwidth(2)  # サンプル幅（2バイト = 16bit PCM）
-#         wf.setframerate(16000)  # サンプリングレート（Hz）
-#         audio_streams = container.streams.audio
-#         if not audio_streams:
-#             raise ValueError(f"音声ストリームが見つかりません: {src}")
-#         stream = audio_streams[0]
-#         for frame in container.decode(stream):
-#             for out in resampler.resample(frame):
-#                 wf.writeframes(out.to_ndarray().tobytes())
-#         for out in resampler.resample(None):
-#             wf.writeframes(out.to_ndarray().tobytes())
-
-
 def _encode_wav_pcm16(audio, sample_rate: int) -> bytes:
     """音声配列を 16-bit PCM WAV バイト列へ変換する。"""
     out_buf = io.BytesIO()
@@ -237,42 +218,27 @@ def _iter_chunks(
     """WAVをチャンク分割し、ラウドネス正規化済みの (index, start_s, end_s, wav_bytes) を順次返す。"""
     with soundfile.SoundFile(str(wav_path), "r") as audio_file:
         sample_rate = audio_file.samplerate
+        if sample_rate <= 0:
+            raise ValueError(f"不正なサンプルレートです: {sample_rate}")
         block_size = max(1, chunk_seconds * sample_rate)
-        start_frame = 0
-        for idx, block in enumerate(
-            soundfile.blocks(audio_file, blocksize=block_size, always_2d=False)
-        ):
+        # start_frame = 0
+        idx = 0
+        while audio_file.tell() < audio_file.frames:  # 残りフレームがある間ループさせる
+            block = audio_file.read(block_size, dtype="float64", always_2d=False)
             frames = len(block)
-            end_frame = start_frame + frames
-            buf_chunk_wav = _encode_wav_pcm16(block, sample_rate)
-            normalized_wav = _normalize_chunk_loudness(
-                buf_chunk_wav, target_lufs=target_lufs
-            )
-            yield idx, start_frame // sample_rate, math.ceil(
-                end_frame / sample_rate
-            ), normalized_wav
-            start_frame = end_frame
-
-
-# def _iter_chunks(wav_path: Path, chunk_seconds: int):
-#     """16kHz/mono/16-bit WAV を (index, start_s, end_s, wav_bytes) で順次返す。"""
-#     with wave.open(str(wav_path), "rb") as wf:
-#         rate = wf.getframerate()
-#         width = wf.getsampwidth()
-#         channels = wf.getnchannels()
-#         total_frames = wf.getnframes()
-#         step = max(1, chunk_seconds * rate)
-#         for i, start in enumerate(range(0, total_frames, step)):
-#             end = min(total_frames, start + step)
-#             wf.setpos(start)
-#             pcm = wf.readframes(end - start)
-#             buf = io.BytesIO()
-#             with wave.open(buf, "wb") as out:
-#                 out.setnchannels(channels)
-#                 out.setsampwidth(width)
-#                 out.setframerate(rate)
-#                 out.writeframes(pcm)
-#             yield i, start // rate, math.ceil(end / rate), buf.getvalue()
+            if frames > 0:
+                start_frame = audio_file.tell()
+                end_frame = start_frame + frames
+                start_s = start_frame // sample_rate
+                end_s = math.ceil(end_frame / sample_rate)
+                buf_chunk_wav = _encode_wav_pcm16(block, sample_rate)
+                normalized_wav = _normalize_chunk_loudness(
+                    buf_chunk_wav, target_lufs=target_lufs
+                )
+                yield idx, start_s, end_s, normalized_wav
+                idx += 1
+            else:
+                break
 
 
 @mcp.tool()
@@ -304,29 +270,6 @@ async def transcribe_audio(
                 text = res.json().get("text", "").strip()
                 lines.append(f"[{start_s}s-{end_s}s] {text}")
     return "\n".join(lines)
-
-
-# @mcp.tool()
-# async def transcribe_audio(
-#     file_path: str,
-#     language: Optional[str] = "ja",
-#     model: Optional[str] = SPEACHES_MODEL,
-# ) -> str:
-#     """workspace内の音声ファイル(.mp3, .wav, .m4a等)をSpeachesで文字起こしする。"""
-#     target = _safe_path(file_path)
-#     if not target.exists():
-#         return f"ファイルが見つかりません: {file_path}"
-#     async with httpx.AsyncClient(timeout=3600.0) as client:
-#         with open(target, "rb") as f:
-#             files = {"file": (target.name, f, "application/octet-stream")}
-#             data = {"model": model}
-#             if language:
-#                 data["language"] = language
-#             res = await client.post(
-#                 f"{SPEACHES_URL}/v1/audio/transcriptions", files=files, data=data
-#             )
-#             res.raise_for_status()
-#             return res.json().get("text", "")
 
 
 @mcp.tool()

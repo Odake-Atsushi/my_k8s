@@ -46,11 +46,10 @@ spec:
 
                 # ライブラリのインストール
                 cd /usr/local/mcp-app
-                uv add "mcp[cli]>=1.6.0"
-                uv add "httpx>=0.27.0"
-                uv add "qdrant-client>=1.12.0"
-                uv add tzdata
+                uv add mcp[cli] httpx
+                uv add qdrant-client
                 uv add av pyloudnorm soundfile
+                uv add tzdata
               fi
 
               # MCPサーバーの起動
