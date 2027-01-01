@@ -208,7 +208,7 @@ async def transcribe_audio(
     file_path: str,
     language: Optional[str] = "ja",
     model: Optional[str] = SPEACHES_MODEL,
-    chunk_seconds: int = 180,
+    chunk_seconds: int = 30,
 ) -> str:
     """音声を16kHzモノラルWAV化して分割し、Speachesで順番に文字起こしする。"""
     target = _safe_path(file_path)
