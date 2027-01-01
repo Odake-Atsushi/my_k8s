@@ -168,9 +168,9 @@ def _to_wav_16k_mono(src: Path, dst: Path) -> None:
     """PyAVで音声を 16kHz / モノラル / 16-bit PCM WAV に正規化して保存する。"""
     resampler = av.AudioResampler(format="s16", layout="mono", rate=16000)
     with av.open(str(src)) as container, wave.open(str(dst), "wb") as wf:
-        wf.setnchannels(1)
-        wf.setsampwidth(2)
-        wf.setframerate(16000)
+        wf.setnchannels(1)  # チャンネル数（1: モノラル, 2: ステレオ）
+        wf.setsampwidth(2)  # サンプル幅（2バイト = 16bit PCM）
+        wf.setframerate(16000)  # サンプリングレート（Hz）
         audio_streams = container.streams.audio
         if not audio_streams:
             raise ValueError(f"音声ストリームが見つかりません: {src}")
