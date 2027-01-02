@@ -53,6 +53,8 @@ spec:
               # 目的のモデルをプルする
               echo "Pulling model..."
               ollama pull qwen4:35b-a3b
+              ollama pull muse-glimmer-1.5:30b
+              ollama pull gemma4:31b
               ollama pull embeddinggemma-2:740m
 
               # プルが完了したら、バックグラウンドのサーバーを終了して正常終了させる
@@ -101,4 +103,4 @@ spec:
 
 ######################
 # ollamaコンテナのステータスが「Init:ContainerStatusUnknown」になって、一括で削除したい場合は以下のコマンドを使用
-# kubectl delete pod -l app=my-agent-ollama --field-selector=status.phase=Failed
+# kubectl delete pod -n my-agent -l app=my-ollama --field-selector=status.phase=Failed

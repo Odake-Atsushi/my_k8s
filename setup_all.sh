@@ -13,4 +13,5 @@ microk8s kubectl apply -k my_observability
 microk8s kubectl apply -k my_nextcloud
 microk8s kubectl apply -k my_drupal
 microk8s kubectl apply -k my_vaultwarden
-microk8s kubectl apply -k my_AI
+# microk8s kubectl apply -k my_AI
+microk8s kubectl apply -k my_agent
